@@ -113,4 +113,4 @@ apk/
       └─ res/                      иконки (mipmap-*), тема, строки
 ```
 
-© 6RoBiN6 · Telegram: [@robin19666](https://t.me/robin19666)
+© 6RoBiN6 · вопросы и идеи — в [обсуждениях](https://github.com/RoBiN19666/olymp-clock/discussions)

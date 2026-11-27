@@ -179,4 +179,4 @@ screenshots/        ← картинки для этого README
 
 ---
 
-Telegram: [@robin19666](https://t.me/robin19666)
+Вопросы, идеи и предложения — в [обсуждениях](https://github.com/RoBiN19666/olymp-clock/discussions).
