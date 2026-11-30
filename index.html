@@ -2118,6 +2118,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         },
 
         final: function () {
+            if (!settings.sound) return;
             this.init();
             if (!this.ctx) return;
             for (var i = 0; i < 3; i++) {
@@ -2726,6 +2727,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         },
         cues: { fired: {}, endedShown: false, wasActive: false, lastTickSec: -1, prevRem: null },
         lastPhase: null,
+        lastRenderedMode: null,
         autoStart: false
     };
 
@@ -2807,6 +2809,9 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         t.pausedRemaining = 0;
         t.status = 'running';
         resetCues();
+        /* стартовое значение: не «догоняем» предупреждения, которые уже позади */
+        State.cues.prevRem = t.totalMs;
+        State.cues.wasActive = true;
         confetti(false);
         saveTimerState();
         if (settings.audioStart) AudioCue.play(true);   /* аудирование стартует вместе с таймером */
@@ -3124,6 +3129,17 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         renderClock(now);
 
         var info = (State.mode === 'schedule') ? scheduleInfo(now) : timerInfo(now);
+
+        /* при переключении вкладки не «догоняем» чужие предупреждения:
+           берём текущее значение за точку отсчёта */
+        if (State.lastRenderedMode !== State.mode) {
+            State.lastRenderedMode = State.mode;
+            State.cues.fired = {};
+            State.cues.prevRem = info.remaining;
+            State.cues.wasActive = info.active && info.remaining > 0;
+            State.cues.endedShown = info.remaining <= 0;
+            State.cues.lastTickSec = Math.ceil(info.remaining / 1000);
+        }
 
         /* старт олимпиады по расписанию: ловим переход «до начала» -> «идёт» */
         var wasBefore = (State.lastPhase === 'before');
