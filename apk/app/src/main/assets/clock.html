@@ -2155,6 +2155,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         ready: false,
         dbOk: false,
         autoStarted: false,   /* запись запущена автоматически при старте, а не вручную */
+        pausedByTimer: false, /* запись поставлена на паузу вместе с таймером */
 
         init: function () {
             var self = this;
@@ -2248,6 +2249,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
             this.ready = true;
             this.dbOk = false;
             this.autoStarted = false;
+            this.pausedByTimer = false;
             settings.audioName = this.name;
             saveSettings();
             this.saveBlob(file);
@@ -2256,7 +2258,10 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
 
         play: function (fromAuto) {
             if (!this.ready) { toast('Сначала выберите аудиофайл'); return; }
-            if (fromAuto) this.autoStarted = true;
+            if (fromAuto) {
+                this.autoStarted = true;
+                this.pausedByTimer = false;
+            }
             var p = this.el.play();
             if (p && typeof p.catch === 'function') {
                 p.catch(function () { toast('Нажмите «▶ Играть», чтобы включить звук'); });
@@ -2265,6 +2270,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
 
         toggle: function () {
             if (!this.ready) return;
+            this.pausedByTimer = false;   /* ручное управление важнее паузы таймера */
             if (this.el.paused) this.play(); else this.el.pause();
             this.paint();
         },
@@ -2272,9 +2278,32 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         stop: function () {
             if (!this.ready) return;
             this.autoStarted = false;
+            this.pausedByTimer = false;
             this.el.pause();
             try { this.el.currentTime = 0; } catch (e) {}
             this.paint();
+        },
+
+        /* Пауза таймера ставит запись на паузу, продолжение — продолжает
+           с того же места. Если запись уже стояла на паузе, не запускаем её. */
+        pauseForTimer: function () {
+            if (!this.ready || this.el.paused || this.el.ended) return;
+            this.pausedByTimer = true;
+            this.el.pause();
+        },
+
+        resumeForTimer: function () {
+            if (!this.pausedByTimer) return;
+            this.pausedByTimer = false;
+            if (!this.ready || !this.el.paused || this.el.ended) return;
+            this.play();
+        },
+
+        /* Стоп таймера останавливает запись, если она ещё не доиграла. */
+        stopForTimer: function () {
+            this.pausedByTimer = false;
+            if (!this.ready || this.el.ended) return;
+            this.stop();
         },
 
         /* Запись доиграла до конца. Если её включал автозапуск — снимаем галочку:
@@ -2289,6 +2318,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
                 toast('Запись отыграла — при следующем старте не включится');
             }
             this.autoStarted = false;
+            this.pausedByTimer = false;
             this.paint();
         },
 
@@ -2302,6 +2332,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
             this.ready = false;
             this.dbOk = false;
             this.autoStarted = false;
+            this.pausedByTimer = false;
             settings.audioName = '';
             settings.audioStart = false;
             saveSettings();
@@ -2792,10 +2823,12 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         if (t.status === 'running') {
             t.pausedRemaining = timerRemaining();
             t.status = 'paused';
+            AudioCue.pauseForTimer();   /* аудирование встаёт на паузу вместе с таймером */
         } else if (t.status === 'paused') {
             t.endWall = Date.now() + t.pausedRemaining;
             t.endMono = perfNow() + t.pausedRemaining;
             t.status = 'running';
+            AudioCue.resumeForTimer();  /* и продолжает с того же места */
         } else {
             return;
         }
@@ -2812,6 +2845,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         t.endMono = 0;
         resetCues();
         confetti(false);
+        AudioCue.stopForTimer();
         saveTimerState();
         render();
     }
