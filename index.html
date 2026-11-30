@@ -188,6 +188,7 @@ body.warn .clock .seg.s .digit { color: var(--warn); text-shadow: 0 0 14px rgba(
 }
 .card {
     flex: 1 1 160px;
+    min-width: 0;
     max-width: 24rem;
     background: var(--card);
     border: 1px solid var(--line);
@@ -206,7 +207,7 @@ body.warn .clock .seg.s .digit { color: var(--warn); text-shadow: 0 0 14px rgba(
     text-overflow: ellipsis;
 }
 .card-value {
-    font-size: 6.8vmin;
+    font-size: 7.65vmin;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--accent);
@@ -214,7 +215,6 @@ body.warn .clock .seg.s .digit { color: var(--warn); text-shadow: 0 0 14px rgba(
     line-height: 1.15;
 }
 .card.primary { border-color: rgba(76, 201, 240, .45); }
-.card.primary .card-value { font-size: 7.65vmin; }
 body.warn .card.primary { border-color: rgba(255, 177, 66, .6); }
 body.warn .card.primary .card-value { color: var(--warn); }
 body.ended .card.primary { border-color: rgba(255, 107, 107, .6); }
@@ -866,7 +866,6 @@ body.panel-collapsed .cards { margin-top: 4px; }
 }
 .card.primary.over .card-value {
     color: var(--danger);
-    font-size: 46.5px;
     letter-spacing: .01em;
     font-weight: 600;
     white-space: nowrap;
@@ -998,9 +997,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
     .card-label { font-size: calc(clamp(.66rem, 1.8vmin, .95rem) * var(--scale)); }
     /* значения карточек крупнее на больших экранах, но с потолком по ширине,
        чтобы при масштабе 200 % цифры не вылезали из карточки */
-    .card-value { font-size: min(calc(clamp(1.43rem, 6.8vmin, 3.8rem) * var(--scale)), 4.65vw, 89px); }
-    .card.primary .card-value { font-size: min(calc(clamp(1.59rem, 7.65vmin, 4.45rem) * var(--scale)), 5.2vw, 98px); }
-    .card.primary.over .card-value { font-size: min(calc(clamp(1.17rem, 6.35vmin, 3.4rem) * var(--scale)), 4.4vw, 84px); }
+    .card-value { font-size: min(calc(clamp(1.59rem, 7.65vmin, 4.45rem) * var(--scale)), 5.2vw, 98px); }
     .mode { font-size: clamp(.84rem, 2.1vmin, 1.1rem); }
     .panel-title { font-size: clamp(.82rem, 1.9vmin, .98rem); }
 }
@@ -1030,9 +1027,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
     .cards .card { flex: none; max-width: none; padding: 6px 8px; border-radius: 10px; }
     .cards .card.primary { grid-column: 1 / -1; }
     .card-label { font-size: calc(.58rem * var(--mscale)); letter-spacing: .05em; }
-    .card-value { font-size: calc(1.38rem * var(--mscale)); margin-top: 1px; }
-    .cards .card.primary .card-value { font-size: calc(2.07rem * var(--mscale)); }
-    .cards .card.primary.over .card-value { font-size: calc(2.17rem * var(--mscale)); }
+    .card-value { font-size: calc(2.07rem * var(--mscale)); margin-top: 1px; }
 
     .modes { align-self: stretch; display: flex; }
     .mode { flex: 1 1 0; padding: 8px 6px; font-size: calc(.8rem * var(--mscale)); }
@@ -2937,11 +2932,36 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
         lab.setAttribute('data-fitted', '1');
     }
 
+    /* Значение «ВРЕМЯ ВЫШЛО» обычно такого же размера, как остальные карточки.
+       Если при большом масштабе строка с плюсом не помещается — уменьшаем только её. */
+    function fitEndedValue() {
+        var val = $('displayRemaining');
+        if (!val) return;
+        var card = val.parentNode;
+        if (!card || !card.classList.contains('over')) {
+            val.style.fontSize = '';
+            return;
+        }
+        var avail = val.clientWidth;
+        if (!avail) return;
+
+        val.style.fontSize = '';
+        var range = document.createRange();
+        range.selectNodeContents(val);
+        var textW = range.getBoundingClientRect().width;
+        if (!textW || textW <= avail) return;
+
+        var base = parseFloat(getComputedStyle(val).fontSize) || 44;
+        var size = Math.max(16, Math.floor(base * avail * 0.98 / textW));
+        val.style.fontSize = size + 'px';
+    }
+
     function setRemainingCard(label, value, over) {
         var val = $('displayRemaining');
         var lab = $('remainingLabel');
         var card = val.parentNode;
         var wasOver = card.classList.contains('over');
+        var oldValue = val.textContent;
 
         if (lab.textContent !== label) lab.textContent = label;
         if (val.textContent !== value) val.textContent = value;
@@ -2949,6 +2969,10 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
 
         if (over && (!wasOver || !lab.getAttribute('data-fitted'))) fitEndedLabel();
         else if (!over && wasOver) fitEndedLabel();
+
+        if ((wasOver !== !!over) || (over && val.textContent.length !== oldValue.length)) {
+            fitEndedValue();
+        }
     }
 
     function renderScheduleCards(info) {
@@ -3731,6 +3755,7 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
             if (lab && lab.parentNode.classList.contains('over')) {
                 lab.removeAttribute('data-fitted');
                 fitEndedLabel();
+                fitEndedValue();
             }
         });
 
