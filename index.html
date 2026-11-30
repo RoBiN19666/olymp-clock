@@ -3119,9 +3119,8 @@ body:not(.panel-collapsed) .chevron { transform: rotate(180deg); }
             State.timer.status = 'ended';
             saveTimerState();
             if (State.mode !== 'timer') {
-                /* карточки таймера на экране нет — предупреждаем звуком и подписью */
-                Sound.final();
-                confetti(true);
+                /* звук и конфетти принадлежат режиму «Таймер»:
+                   на расписании не мешаем, только коротко сообщаем */
                 toast('Таймер завершился');
             }
         }
